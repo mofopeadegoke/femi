@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Femi</title>
+<style>
+/*
+  Token system — WCAG 2 contrast ratios, computed from the hex values.
+
+  Role             Light       on surface          Dark        on surface
+  --bg             #FFFFFF     —                   #121417     —
+  --bubble (Femi)  #EEF0F3     —                   #24272C     —
+  --label          #14171C     17.96 bg / 15.73    #F1F3F5     16.59 bg / 13.47 bubble
+  --label-2        #5E6672      5.80 bg /  5.08    #9AA1AB      7.08 bg /  5.75 bubble
+  --tint           #1B68A6      5.87 bg /  5.14    #7DBBEA      8.93 bg /  7.25 bubble
+  --on-tint        #FFFFFF      5.87 on tint       #0B2238      7.82 on tint
+  --me (signature) #6CABDD     ink #0B2238 6.54    #7DBBEA     ink #0B2238 7.82
+  --danger         #B8261A      6.31 bg (white     #FF7A6E      7.26 bg / 5.89 bubble
+                                 on danger 6.31)               (#121417 on danger 7.26)
+  All text ≥ 4.5:1 in both appearances. The sky-blue bubble vs. white page is 2.47:1;
+  it is a shape, not text, and alignment (right side) also marks the sender.
+
+  Type scale (system font, px ≈ pt):
+  Headline 17/22 semibold · Body 17/23 regular · Subhead 15/20 · Footnote 13/18 (minimum).
+*/
+:root {
+  --bg: #FFFFFF;
+  --bar: rgba(255, 255, 255, .78);
+  --bar-solid: #FFFFFF;
+  --bubble: #EEF0F3;
+  --label: #14171C;
+  --label-2: #5E6672;
+  --sep: rgba(20, 23, 28, .12);
+  --field: #FFFFFF;
+  --field-border: rgba(20, 23, 28, .18);
+  --tint: #1B68A6;
+  --on-tint: #FFFFFF;
+  --me: #6CABDD;
+  --me-ink: #0B2238;
+  --danger: #B8261A;
+  --on-danger: #FFFFFF;
+  --danger-wash: rgba(184, 38, 26, .08);
+  --scrim: rgba(0, 0, 0, .32);
+  --shadow: 0 10px 30px rgba(0, 0, 0, .14), 0 1px 3px rgba(0, 0, 0, .08);
+  --focus: #1B68A6;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --r-bubble: 20px;
+  --tap: 44px;
+  --gutter: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121417;
+    --bar: rgba(18, 20, 23, .78);
+    --bar-solid: #121417;
+    --bubble: #24272C;
+    --label: #F1F3F5;
+    --label-2: #9AA1AB;
+    --sep: rgba(241, 243, 245, .12);
+    --field: #1B1E22;
+    --field-border: rgba(241, 243, 245, .18);
+    --tint: #7DBBEA;
+    --on-tint: #0B2238;
+    --me: #7DBBEA;
+    --me-ink: #0B2238;
+    --danger: #FF7A6E;
+    --on-danger: #121417;
+    --danger-wash: rgba(255, 122, 110, .10);
+    --scrim: rgba(0, 0, 0, .55);
+    --shadow: 0 10px 30px rgba(0, 0, 0, .5);
+    --focus: #7DBBEA;
+  }
+}
+@media (prefers-contrast: more) {
+  :root { --sep: var(--label-2); --field-border: var(--label-2); }
+  .bubble-them { outline: 1px solid var(--label-2); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --bar: var(--bar-solid); }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 17px/23px var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  background: var(--bg);
+  color: var(--label);
+}
+button, textarea, input { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+svg { display: block; flex: none; }
+
+.app { height: 100%; height: 100dvh; display: flex; flex-direction: column; }
+.column { width: 100%; max-width: 720px; margin: 0 auto; }
+
+/* ---------- Header (floating functional layer: may be translucent) ---------- */
+header {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--bar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--sep);
+  padding-top: env(safe-area-inset-top);
+}
+@media (prefers-reduced-transparency: reduce) {
+  header { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.head {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px var(--gutter);
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
+}
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--me); color: var(--me-ink);
+  display: grid; place-items: center;
+  font-size: 17px; font-weight: 600; flex: none;
+}
+.who { flex: 1; min-width: 0; }
+.who h1 { margin: 0; font-size: 17px; line-height: 22px; font-weight: 600; }
+.who p {
+  margin: 0; font-size: 13px; line-height: 18px; color: var(--label-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tools { display: flex; gap: 4px; }
+.tool {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: var(--tap); padding: 0 10px; border-radius: 12px;
+  border: 0; background: transparent; color: var(--tint);
+  font-size: 15px; line-height: 20px;
+}
+.tool:hover { background: color-mix(in srgb, var(--tint) 10%, transparent); }
+.tool:active { background: color-mix(in srgb, var(--tint) 18%, transparent); }
+.tool.danger { color: var(--danger); }
+.tool.danger:hover { background: var(--danger-wash); }
+.tool[aria-expanded="true"] { background: color-mix(in srgb, var(--tint) 12%, transparent); }
+@media (max-width: 479px) {
+  .tool .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tool { width: var(--tap); justify-content: center; padding: 0; }
+}
+
+/* Note panel: progressive disclosure under the header */
+.notepanel { border-top: 1px solid var(--sep); padding: 12px var(--gutter) 14px; }
+.notepanel[hidden] { display: none; }
+.notepanel label { display: block; font-size: 15px; line-height: 20px; font-weight: 600; margin-bottom: 2px; }
+.notepanel .hint { margin: 0 0 8px; font-size: 13px; line-height: 18px; color: var(--label-2); }
+.noterow { display: flex; gap: 8px; flex-wrap: wrap; }
+.noterow input { flex: 1 1 220px; min-width: 0; }
+
+/* ---------- Fields & buttons ---------- */
+.field {
+  min-height: var(--tap);
+  background: var(--field); border: 1px solid var(--field-border);
+  border-radius: 12px; padding: 10px 12px; font-size: 17px; line-height: 23px;
+}
+.field::placeholder { color: var(--label-2); opacity: 1; }
+.field:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
+
+.btn {
+  min-height: var(--tap); padding: 0 16px; border-radius: 12px; border: 0;
+  font-size: 17px; line-height: 22px; font-weight: 600;
+  background: var(--tint); color: var(--on-tint);
+}
+.btn:active:not(:disabled) { filter: brightness(.92); }
+.btn:disabled { opacity: .45; }
+.btn.plain { background: transparent; color: var(--tint); font-weight: 400; }
+.btn.plain:hover { background: color-mix(in srgb, var(--tint) 10%, transparent); }
+.btn.destructive { background: var(--danger); color: var(--on-danger); }
+.btnrow { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* ---------- Conversation ---------- */
+main {
+  flex: 1; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+#chat {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 16px var(--gutter) 12px;
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
+  min-height: 100%;
+}
+.msg { display: flex; flex-direction: column; max-width: min(78%, 560px); }
+.msg + .msg { margin-top: 6px; }
+.msg.user + .msg.assistant, .msg.assistant + .msg.user { margin-top: 14px; }
+.msg.user { align-self: flex-end; align-items: flex-end; }
+.msg.assistant { align-self: flex-start; align-items: flex-start; }
+.msg.editing { max-width: 100%; width: min(100%, 560px); }
+
+.bubble {
+  padding: 8px 14px; border-radius: var(--r-bubble);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+/* Femi's replies: rendered markdown (block elements replace pre-wrap) */
+.bubble.md { white-space: normal; }
+.md p, .md ul, .md ol, .md pre, .md blockquote, .md h3 { margin: 0; }
+.md > * + * { margin-top: 8px; }
+.md ul, .md ol { padding-left: 22px; }
+.md li + li { margin-top: 2px; }
+.md h3 { font-size: 17px; line-height: 22px; font-weight: 600; }
+.md strong { font-weight: 600; }
+.md code {
+  font: 15px/20px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  background: color-mix(in srgb, var(--label) 8%, transparent); border-radius: 6px; padding: 1px 5px;
+}
+.md pre {
+  background: color-mix(in srgb, var(--label) 8%, transparent); border-radius: 12px;
+  padding: 10px 12px; overflow-x: auto; white-space: pre;
+}
+.md pre code { background: none; padding: 0; }
+.md blockquote { border-left: 3px solid var(--sep); padding-left: 10px; color: var(--label-2); }
+.md a { color: var(--tint); text-decoration: underline; text-underline-offset: 2px; }
+.bubble-me { background: var(--me); color: var(--me-ink); border-bottom-right-radius: 6px; }
+.bubble-them { background: var(--bubble); color: var(--label); border-bottom-left-radius: 6px; }
+
+.meta {
+  display: flex; align-items: center; gap: 2px;
+  font-size: 13px; line-height: 18px; color: var(--label-2);
+  margin-left: 4px;
+}
+.fixed-tag { display: inline-flex; align-items: center; gap: 4px; padding-right: 6px; }
+.act {
+  border: 0; background: none; color: var(--tint);
+  font-size: 15px; line-height: 20px;
+  min-height: 32px; padding: 0 8px; margin-left: -8px; border-radius: 8px;
+}
+.act:hover { background: color-mix(in srgb, var(--tint) 10%, transparent); }
+@media (pointer: coarse) { .act { min-height: var(--tap); min-width: var(--tap); } }
+
+/* Typing indicator */
+.typing { display: inline-flex; gap: 5px; padding: 15px 16px; }
+.typing i {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--label-2);
+  opacity: .5; animation: blink 1.2s infinite ease-in-out;
+}
+.typing i:nth-child(2) { animation-delay: .15s; }
+.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes blink { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+
+/* Inline Fix editor */
+.fixbox {
+  width: 100%; margin-top: 6px; padding: 12px;
+  border: 1px solid var(--field-border); border-radius: 16px; background: var(--field);
+}
+.fixbox label { display: block; font-size: 13px; line-height: 18px; color: var(--label-2); margin-bottom: 6px; }
+.fixbox textarea { width: 100%; resize: vertical; min-height: 96px; display: block; margin-bottom: 8px; }
+
+/* Inline notices (errors, refusals) */
+.notice {
+  align-self: center; max-width: min(100%, 480px); margin: 12px 0;
+  display: flex; gap: 8px; align-items: flex-start;
+  padding: 10px 14px; border-radius: 14px;
+  background: var(--danger-wash); color: var(--label);
+  font-size: 15px; line-height: 20px;
+}
+.notice svg { color: var(--danger); margin-top: 1px; }
+
+/* Empty state */
+.empty { margin: auto; text-align: center; max-width: 340px; padding: 24px 8px; }
+.empty .avatar { width: 64px; height: 64px; font-size: 28px; margin: 0 auto 14px; }
+.empty h2 { margin: 0 0 6px; font-size: 22px; line-height: 28px; font-weight: 600; }
+.empty p { margin: 0 0 8px; color: var(--label-2); }
+.empty p.small { font-size: 15px; line-height: 20px; }
+
+/* ---------- Composer ---------- */
+footer {
+  border-top: 1px solid var(--sep); background: var(--bar);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (prefers-reduced-transparency: reduce) {
+  footer { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+#form {
+  display: flex; gap: 8px; align-items: flex-end;
+  padding: 8px var(--gutter) 10px;
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
+}
+#input {
+  flex: 1; min-width: 0; resize: none; max-height: 168px;
+  border-radius: 22px; padding: 10px 16px;
+}
+.send {
+  width: var(--tap); height: var(--tap); border-radius: 50%; border: 0; flex: none;
+  display: grid; place-items: center;
+  background: var(--tint); color: var(--on-tint);
+}
+.send:disabled { opacity: .4; }
+.send:active:not(:disabled) { filter: brightness(.92); }
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
+  max-width: calc(100% - 32px);
+  background: var(--label); color: var(--bg);
+  padding: 10px 16px; border-radius: 14px; box-shadow: var(--shadow);
+  font-size: 15px; line-height: 20px;
+  transition: opacity .2s ease, transform .2s ease;
+  z-index: 5;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Confirm dialog (in-page) ---------- */
+dialog {
+  border: 0; padding: 0; border-radius: 18px; width: min(340px, calc(100% - 32px));
+  background: var(--bar-solid); color: var(--label); box-shadow: var(--shadow);
+}
+@media (prefers-color-scheme: dark) { dialog { background: #24272C; } }
+dialog::backdrop { background: var(--scrim); }
+.dlg { padding: 20px 20px 16px; text-align: center; }
+.dlg h2 { margin: 0 0 6px; font-size: 17px; line-height: 22px; font-weight: 600; }
+.dlg p { margin: 0 0 18px; font-size: 15px; line-height: 20px; color: var(--label-2); }
+.dlg .btnrow { justify-content: stretch; }
+.dlg .btnrow .btn { flex: 1; }
+
+/* ---------- Motion ---------- */
+.msg.enter { animation: rise .22s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .typing i { opacity: .7; }
+  html { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="column">
+      <div class="head">
+        <div class="avatar" aria-hidden="true">F</div>
+        <div class="who">
+          <h1>Femi</h1>
+          <p>AI persona · replies are generated</p>
+        </div>
+        <div class="tools">
+          <button class="tool" id="noteToggle" type="button" aria-expanded="false" aria-controls="notepanel" title="Add Note">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5h12v9l-4 4H4z"/><path d="M12 16.5v-4h4"/><path d="M7 7.5h6M7 10.5h3.5"/></svg>
+            <span class="label">Add Note</span>
+          </button>
+          <button class="tool danger" id="clearBtn" type="button" title="Clear Memory">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.5h4v2M5.5 5.5l.8 11h7.4l.8-11"/><path d="M8.5 8.5v5.5M11.5 8.5v5.5"/></svg>
+            <span class="label">Clear Memory</span>
+          </button>
+        </div>
+      </div>
+      <form class="notepanel" id="notepanel" hidden>
+        <label for="noteInput">Note for Femi</label>
+        <p class="hint" id="noteHint">A short rule added to his prompt. Applies from his next reply.</p>
+        <div class="noterow">
+          <input class="field" id="noteInput" type="text" autocomplete="off" aria-describedby="noteHint"
+                 placeholder="e.g. Less slang when explaining code">
+          <div class="btnrow">
+            <button class="btn plain" type="button" id="noteCancel">Cancel</button>
+            <button class="btn" type="submit" id="noteSave">Save Note</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </header>
+
+  <main id="scroller">
+    <div class="column" id="chat" aria-label="Conversation with Femi"></div>
+  </main>
+
+  <footer>
+    <div class="column">
+      <form id="form">
+        <label for="input" class="sr-only">Message Femi</label>
+        <textarea class="field" id="input" rows="1" placeholder="Message Femi" enterkeyhint="send" autofocus></textarea>
+        <button class="send" id="send" type="submit" aria-label="Send">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></svg>
+        </button>
+      </form>
+    </div>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr-only" id="announcer" aria-live="polite"></div>
+
+<dialog id="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+  <form method="dialog" class="dlg">
+    <h2 id="confirmTitle">Clear Femi's memory?</h2>
+    <p id="confirmText">He forgets this whole conversation. Your fixes and notes stay, so his personality tuning is kept.</p>
+    <div class="btnrow">
+      <button class="btn plain" value="cancel" autofocus>Cancel</button>
+      <button class="btn destructive" value="clear">Clear Memory</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const chat = document.getElementById("chat");
+const scroller = document.getElementById("scroller");
+const form = document.getElementById("form");
+const input = document.getElementById("input");
+const sendBtn = document.getElementById("send");
+const announcer = document.getElementById("announcer");
+let history = [];
+let busy = false;
+
+const ICON_CHECK = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5 5.8 10 11 4"/></svg>';
+const ICON_WARN = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="7.25"/><path d="M9 5.5v4.25"/><circle cx="9" cy="12.6" r=".4" fill="currentColor"/></svg>';
+
+/* ---------- helpers ---------- */
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function iconEl(svg) { const s = el("span"); s.innerHTML = svg; return s.firstChild; } // static icon markup only
+function announce(text) { announcer.textContent = ""; setTimeout(() => { announcer.textContent = text; }, 30); }
+function nearBottom() { return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120; }
+function toBottom() { scroller.scrollTop = scroller.scrollHeight; }
+
+function toast(text) {
+  const t = document.getElementById("toast");
+  t.textContent = text; t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 3500);
+}
+async function postJSON(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+
+/* ---------- rendering ---------- */
+function emptyState() {
+  const box = el("div", "empty");
+  const av = el("div", "avatar", "F"); av.setAttribute("aria-hidden", "true"); box.append(av);
+  box.append(el("h2", null, "Say hi to Femi"));
+  box.append(el("p", null, "Chat the way you'd text a friend."));
+  box.append(el("p", "small", "If a reply doesn't sound like him, choose Fix under it and write what he'd actually say. He learns from every fix."));
+  return box;
+}
+
+function render() {
+  chat.replaceChildren();
+  if (!history.length) { chat.append(emptyState()); return; }
+  for (const m of history) chat.append(renderMsg(m));
+  toBottom();
+}
+
+function renderMsg(m, animate) {
+  const wrap = el("div", `msg ${m.role}${animate ? " enter" : ""}`);
+  wrap.dataset.id = m.id;
+  const bubble = el("div", "bubble " + (m.role === "user" ? "bubble-me" : "bubble-them md"), m.role === "user" ? m.content : null);
+  if (m.role !== "user") bubble.innerHTML = renderMd(m.content);
+  const who = el("span", "sr-only", m.role === "user" ? "You: " : "Femi: ");
+  bubble.prepend(who);
+  wrap.append(bubble);
+  if (m.role === "assistant") wrap.append(metaFor(wrap, m));
+  return wrap;
+}
+
+function metaFor(wrap, m) {
+  const meta = el("div", "meta");
+  if (m.fixed) {
+    const tag = el("span", "fixed-tag");
+    tag.append(iconEl(ICON_CHECK), el("span", null, "Fixed"));
+    meta.append(tag);
+  }
+  const fix = el("button", "act", "Fix");
+  fix.type = "button";
+  fix.setAttribute("aria-label", "Fix this reply");
+  fix.onclick = () => openFix(wrap, m);
+  meta.append(fix);
+  return meta;
+}
+
+function notice(text) {
+  const n = el("div", "notice");
+  n.append(iconEl(ICON_WARN), el("span", null, text));
+  chat.append(n);
+  toBottom();
+  announce(text);
+}
+
+/* ---------- Fix ---------- */
+function openFix(wrap, m) {
+  if (wrap.querySelector(".fixbox")) return wrap.querySelector(".fixbox textarea").focus();
+  const meta = wrap.querySelector(".meta");
+  const box = el("div", "fixbox");
+  const id = "fix-" + m.id;
+  const label = el("label", null, "How would Femi actually say it?");
+  label.htmlFor = id;
+  const ta = el("textarea", "field");
+  ta.id = id; ta.value = m.content;
+  const row = el("div", "btnrow");
+  const cancel = el("button", "btn plain", "Cancel"); cancel.type = "button";
+  const save = el("button", "btn", "Save as Example"); save.type = "button";
+
+  const close = () => { box.remove(); meta.hidden = false; wrap.classList.remove("editing"); meta.querySelector(".act").focus(); };
+  cancel.onclick = close;
+  save.onclick = async () => {
+    const text = ta.value.trim();
+    if (!text) { ta.focus(); return; }
+    save.disabled = true; save.textContent = "Saving…";
+    try {
+      const { message } = await postJSON("/api/fix", { id: m.id, text });
+      history = history.map((h) => (h.id === message.id ? message : h));
+      const fresh = renderMsg(message);
+      wrap.replaceWith(fresh);
+      fresh.querySelector(".act").focus();
+      toast("Saved as an example. Femi learns from it.");
+    } catch {
+      save.disabled = false; save.textContent = "Save as Example";
+      toast("Couldn't save the fix. Try again.");
+    }
+  };
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click(); }
+  });
+
+  row.append(cancel, save);
+  box.append(label, ta, row);
+  wrap.classList.add("editing");
+  meta.hidden = true;
+  wrap.append(box);
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  box.scrollIntoView({ block: "nearest" });
+}
+
+/* ---------- Markdown ----------
+   Small renderer for Femi's replies. All text is HTML-escaped first, so the only tags
+   in the output are the ones built here; links are limited to http(s). */
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function renderInline(s) {
+  const codes = [];
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = escapeHtml(s);
+  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`);
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,!?:;'"])/g, (_, pre, u) => `${pre}<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+  s = s.replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/__([^_\n]+?)__/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?![*\w])/g, "$1<em>$2</em>");
+  s = s.replace(/(^|[^_\w])_([^_\s][^_\n]*?)_(?![_\w])/g, "$1<em>$2</em>");
+  s = s.replace(/~~([^~\n]+?)~~/g, "<del>$1</del>");
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${escapeHtml(codes[i])}</code>`);
+}
+
+function renderMd(src) {
+  const lines = src.replace(/\r\n?/g, "\n").split("\n");
+  const out = [];
+  let para = [], list = null;
+  const flushPara = () => { if (para.length) { out.push(`<p>${para.map(renderInline).join("<br>")}</p>`); para = []; } };
+  const flushList = () => { if (list) { out.push(`<${list.tag}>${list.items.map((i) => `<li>${renderInline(i)}</li>`).join("")}</${list.tag}>`); list = null; } };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const fence = line.match(/^\s*```/);
+    if (fence) {
+      flushPara(); flushList();
+      const code = [];
+      while (++i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i]);
+      out.push(`<pre><code>${escapeHtml(code.join("\n"))}</code></pre>`);
+      continue;
+    }
+    let m;
+    if ((m = line.match(/^\s*[-*•]\s+(.*)$/)) || (m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
+      const tag = /^\s*\d/.test(line) ? "ol" : "ul";
+      flushPara();
+      if (list && list.tag !== tag) flushList();
+      if (!list) list = { tag, items: [] };
+      list.items.push(m[1]);
+    } else if ((m = line.match(/^\s*#{1,6}\s+(.*)$/))) {
+      flushPara(); flushList();
+      out.push(`<h3>${renderInline(m[1])}</h3>`);
+    } else if ((m = line.match(/^\s*>\s?(.*)$/))) {
+      flushPara(); flushList();
+      out.push(`<blockquote>${renderInline(m[1])}</blockquote>`);
+    } else if (!line.trim()) {
+      flushPara(); flushList();
+    } else {
+      flushList();
+      para.push(line);
+    }
+  }
+  flushPara(); flushList();
+  return out.join("");
+}
+
+/* ---------- Chat ---------- */
+function setBusy(b) { busy = b; sendBtn.disabled = b; }
+
+async function send(text) {
+  setBusy(true);
+  if (!history.length) chat.replaceChildren();
+  const pendingUser = renderMsg({ id: "pending", role: "user", content: text }, true);
+  const reply = el("div", "msg assistant enter");
+  const bubble = el("div", "bubble bubble-them typing");
+  bubble.setAttribute("aria-label", "Femi is typing");
+  bubble.append(el("i"), el("i"), el("i"));
+  reply.append(bubble);
+  chat.append(pendingUser, reply);
+  toBottom();
+  announce("Femi is typing");
+
+  const fail = (msg) => {
+    reply.remove(); pendingUser.remove();
+    if (!history.length) chat.append(emptyState());
+    notice(msg);
+    input.value = text; autosize();
+  };
+
+  let got = "", finished = false, status = null;
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    if (!r.ok || !r.body) throw new Error("http");
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    const handle = (line) => {
+      if (!line.trim()) return;
+      const ev = JSON.parse(line);
+      if (ev.t === "status") {
+        if (!status) { status = el("div", "meta"); status.setAttribute("aria-live", "polite"); reply.append(status); }
+        status.textContent = ev.text;
+        toBottom();
+      } else if (ev.t === "delta") {
+        if (status) { status.remove(); status = null; }
+        const stick = nearBottom();
+        if (!got) { bubble.className = "bubble bubble-them md"; bubble.removeAttribute("aria-label"); bubble.setAttribute("aria-busy", "true"); bubble.textContent = ""; }
+        got += ev.text;
+        bubble.innerHTML = renderMd(got);
+        if (stick) toBottom();
+      } else if (ev.t === "done") {
+        finished = true;
+        history.push(ev.user, ev.bot);
+        pendingUser.replaceWith(renderMsg(ev.user));
+        reply.replaceWith(renderMsg(ev.bot));
+        toBottom();
+        announce("Femi: " + ev.bot.content);
+      } else if (ev.t === "refusal") {
+        finished = true;
+        fail("Femi can't reply to that. It didn't pass a safety check, so nothing was saved. Try rewording it.");
+      } else if (ev.t === "error") {
+        finished = true;
+        fail((ev.message || "Something went wrong.") + " Your message is back in the box below.");
+      }
+    };
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) { handle(buf.slice(0, nl)); buf = buf.slice(nl + 1); }
+    }
+    if (buf.trim()) handle(buf);
+    if (!finished) fail("The reply was cut off. Your message is back in the box below.");
+  } catch {
+    if (!finished) fail("Couldn't reach the server. Check that it's running, then send again.");
+  }
+  setBusy(false);
+  input.focus();
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text || busy) return;
+  input.value = ""; autosize();
+  send(text);
+});
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+});
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight + 2, 168) + "px"; }
+input.addEventListener("input", autosize);
+
+/* ---------- Notes ---------- */
+const notepanel = document.getElementById("notepanel");
+const noteToggle = document.getElementById("noteToggle");
+const noteInput = document.getElementById("noteInput");
+const noteSave = document.getElementById("noteSave");
+function setNotes(open) {
+  notepanel.hidden = !open;
+  noteToggle.setAttribute("aria-expanded", String(open));
+  if (open) noteInput.focus(); else noteToggle.focus();
+}
+noteToggle.onclick = () => setNotes(notepanel.hidden);
+document.getElementById("noteCancel").onclick = () => setNotes(false);
+noteInput.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); setNotes(false); } });
+notepanel.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = noteInput.value.trim();
+  if (!text) { noteInput.focus(); return; }
+  noteSave.disabled = true;
+  try {
+    await postJSON("/api/note", { text });
+    noteInput.value = "";
+    setNotes(false);
+    toast("Note saved. Applies from his next reply.");
+  } catch {
+    toast("Couldn't save the note. Try again.");
+  }
+  noteSave.disabled = false;
+});
+
+/* ---------- Clear memory ---------- */
+const confirmDlg = document.getElementById("confirm");
+const clearBtn = document.getElementById("clearBtn");
+clearBtn.onclick = () => { confirmDlg.returnValue = ""; confirmDlg.showModal(); };
+confirmDlg.addEventListener("close", async () => {
+  if (confirmDlg.returnValue !== "clear") { clearBtn.focus(); return; }
+  try {
+    await postJSON("/api/clear");
+    history = []; render();
+    toast("Memory cleared. Fixes and notes are kept.");
+  } catch {
+    toast("Couldn't clear memory. Try again.");
+  }
+  input.focus();
+});
+
+/* ---------- Load ---------- */
+fetch("/api/history")
+  .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+  .then((h) => { history = Array.isArray(h) ? h : []; render(); })
+  .catch(() => { render(); notice("Couldn't load the conversation. Check that the server is running, then reload."); });
+</script>
+</body>
+</html>

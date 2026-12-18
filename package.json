@@ -1,0 +1,14 @@
+{
+  "name": "femi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Persona chat proof of concept: Femi",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0"
+  }
+}
